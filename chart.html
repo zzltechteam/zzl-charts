@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>ZZL Funded — Live Chart</title>
+  <style>
+    html, body { height: 100%; width: 100%; margin: 0; padding: 0; overflow: hidden;
+      background: #0A0A0C; font-family: -apple-system, system-ui, Segoe UI, Roboto, sans-serif; }
+    #wrap, .tradingview-widget-container, #tvchart { height: 100%; width: 100%; }
+    #msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+      color:#8A909A; font-size:13px; }
+  </style>
+</head>
+<body>
+  <div id="msg">Loading live chart…</div>
+  <div id="wrap" class="tradingview-widget-container" style="display:none">
+    <div id="tvchart" class="tradingview-widget-container__widget"></div>
+  </div>
+
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+  <script type="text/javascript">
+    (function () {
+      function qp(k, d) {
+        var v = new URLSearchParams(location.search).get(k);
+        return (v === null || v === '') ? d : v;
+      }
+
+      // ---- accept simple symbols ("BTC", "EURUSD", "XAUUSD", "TSLA") OR full TV symbols ----
+      function normalize(raw) {
+        if (!raw) return 'BINANCE:BTCUSDT';
+        var s = raw.trim();
+        if (s.indexOf(':') !== -1) return s.toUpperCase();         // already a TV symbol
+        s = s.toUpperCase();
+        var fx = ['EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF','NZDUSD','EURGBP','EURJPY','GBPJPY'];
+        var metals = { 'XAUUSD':'OANDA:XAUUSD','GOLD':'OANDA:XAUUSD','XAGUSD':'OANDA:XAGUSD','SILVER':'OANDA:XAGUSD' };
+        var indices = { 'US100':'NASDAQ:NDX','NAS100':'NASDAQ:NDX','SPX500':'SP:SPX','US500':'SP:SPX','SPX':'SP:SPX','US30':'CAPITALCOM:US30','DOW':'CAPITALCOM:US30' };
+        var energy = { 'USOIL':'TVC:USOIL','OIL':'TVC:USOIL','UKOIL':'TVC:UKOIL','BRENT':'TVC:UKOIL' };
+        var stocks = ['TSLA','NVDA','AAPL','MSFT','AMZN','META','GOOGL','GOOG','NFLX','AMD','COIN','MU'];
+        if (metals[s]) return metals[s];
+        if (indices[s]) return indices[s];
+        if (energy[s]) return energy[s];
+        if (fx.indexOf(s) !== -1) return 'FX:' + s;
+        if (stocks.indexOf(s) !== -1) return 'NASDAQ:' + s;
+        // crypto: strip leading k (kPEPE), ensure a quote currency
+        var c = s.replace(/^K/, '');
+        if (/USDT?$/.test(c)) return 'BINANCE:' + c.replace(/USD$/, 'USDT');
+        return 'BINANCE:' + c + 'USDT';
+      }
+
+      var symbol   = normalize(qp('symbol', 'BINANCE:BTCUSDT'));
+      var theme    = qp('theme', 'dark') === 'light' ? 'light' : 'dark';
+      var interval = qp('interval', '1');
+      var hideSide = qp('toolbar', '1') === '0';   // toolbar=0 hides the drawing toolbar
+      var bg = theme === 'dark' ? '#0A0A0C' : '#FFFFFF';
+      document.body.style.background = bg;
+
+      function start() {
+        if (!window.TradingView || !TradingView.widget) { document.getElementById('msg').textContent = 'Chart unavailable — check connection.'; return; }
+        document.getElementById('msg').style.display = 'none';
+        document.getElementById('wrap').style.display = 'block';
+        new TradingView.widget({
+          "container_id": "tvchart",
+          "autosize": true,
+          "symbol": symbol,
+          "interval": interval,
+          "timezone": "Etc/UTC",
+          "theme": theme,
+          "style": "1",                 // candles
+          "locale": "en",
+          "toolbar_bg": bg,
+          "enable_publishing": false,
+          "hide_top_toolbar": false,    // timeframe + indicators bar
+          "hide_legend": false,
+          "hide_side_toolbar": hideSide,// drawing tools
+          "allow_symbol_change": false, // locked to our symbol
+          "withdateranges": true,
+          "save_image": false,
+          "details": false,
+          "calendar": false,
+          "studies": ["Volume@tv-basicstudies"]
+          // Right-side price scale, scroll & pinch-zoom are ON by default in this widget.
+        });
+      }
+
+      // tv.js may already be ready, or load shortly after.
+      if (window.TradingView && TradingView.widget) start();
+      else {
+        var tries = 0;
+        var t = setInterval(function () {
+          tries++;
+          if (window.TradingView && TradingView.widget) { clearInterval(t); start(); }
+          else if (tries > 40) { clearInterval(t); document.getElementById('msg').textContent = 'Chart unavailable — check connection.'; }
+        }, 150);
+      }
+    })();
+  </script>
+</body>
+</html>
